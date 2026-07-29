@@ -91,7 +91,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     element: document.getElementById('voters_qr'),
                     size: 700,
                     padding: 35,
-                    value: 'https://cdhaoui.github.io/survivalofthebestfit-group-engagement/game/assets/vote.html#' + receiverID
+                    value: 'https://cagucor.github.io/survivalofthebestfit-group-engagement/game/assets/vote.html#' + receiverID
                 });
             }
 
