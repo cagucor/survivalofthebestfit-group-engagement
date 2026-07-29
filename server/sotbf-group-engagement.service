@@ -9,7 +9,7 @@ ExecStart=/usr/bin/node index.js
 EnvironmentFile=/opt/sotbf-group-engagement/server/.env
 Restart=always
 RestartSec=5
-User=www-data
+User=cagu
 
 [Install]
 WantedBy=multi-user.target
