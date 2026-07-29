@@ -1,0 +1,14 @@
+{
+  "name": "sotbf-group-engagement-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WebSocket relay server for Survival of the Best Fit group engagement voting",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ws": "^8.18.0"
+  }
+}
