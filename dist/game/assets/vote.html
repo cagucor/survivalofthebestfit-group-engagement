@@ -14,7 +14,6 @@
 </script>
 	</head>
 	<body>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" type="text/javascript"></script>
 		<div class="card">
           <center>
 			<p style="text-align: center;"><br>
@@ -25,35 +24,84 @@
 		</div>
 	</body>
 <script>
-    var mypeerid = ""
-    var receiverId = window.location.hash.substring(1);
-    var peer = new Peer();
-    peer.on('open', (id) => {
-        mypeerid = id;
-        document.getElementById('mypeerid').innerHTML = id.split("-")[0];
-        console.log('My peer ID is: ' + id);
-        var conn = peer.connect(receiverId);
-        conn.on('open', () => {
-            console.log('Connected to receiver');
-            var acceptButton = document.getElementById('accept');
-            var rejectButton = document.getElementById('reject');
-            acceptButton.addEventListener('click', () => {
-                console.log('yes sent to receiver');
-                if (conn && conn.open) {
-                    conn.send('yes');
+    var WS_URL = 'ws://localhost:8080';
+    var room = window.location.hash.substring(1);
+    var voterId = null;
+    var ws;
+    var reconnectDelay = 1000;
+    var statusEl = document.getElementById('mypeerid');
+    var acceptButton = document.getElementById('accept');
+    var rejectButton = document.getElementById('reject');
+
+    acceptButton.disabled = true;
+    rejectButton.disabled = true;
+
+    acceptButton.addEventListener('click', () => sendVote('yes'));
+    rejectButton.addEventListener('click', () => sendVote('no'));
+
+    function sendVote(value) {
+        console.log(value + ' sent to receiver');
+        if (ws && ws.readyState === WebSocket.OPEN && voterId) {
+            ws.send(JSON.stringify({ type: 'vote', value: value }));
+        }
+    }
+
+    function connectWS() {
+        statusEl.innerHTML = 'connecting...';
+        acceptButton.disabled = true;
+        rejectButton.disabled = true;
+        ws = new WebSocket(WS_URL);
+
+        ws.onopen = () => {
+            reconnectDelay = 1000;
+            ws.send(JSON.stringify({ type: 'join', room: room }));
+        };
+
+        ws.onmessage = (event) => {
+            let msg;
+            try {
+                msg = JSON.parse(event.data);
+            } catch (e) {
+                return;
+            }
+
+            if (msg.type === 'joined') {
+                voterId = msg.voterId;
+                console.log('My voter ID is: ' + voterId);
+                statusEl.innerHTML = voterId;
+                acceptButton.disabled = false;
+                rejectButton.disabled = false;
+            }
+
+            if (msg.type === 'error') {
+                if (msg.reason === 'room-not-found') {
+                    statusEl.innerHTML = 'Session not found. Ask your teacher for the current QR code.';
+                } else if (msg.reason === 'teacher-disconnected') {
+                    statusEl.innerHTML = 'Teacher disconnected. Ask your teacher for the current QR code.';
                 }
-            });
-            rejectButton.addEventListener('click', () => {
-                console.log('no sent to receiver');
-                if (conn && conn.open) {
-                    conn.send('no');
-                }
-            });
-        });
-        conn.on('error', (err) => {
-            console.error('Connection error:', err);
-        });
-    });
+                acceptButton.disabled = true;
+                rejectButton.disabled = true;
+            }
+        };
+
+        ws.onclose = () => {
+            statusEl.innerHTML = 'reconnecting...';
+            acceptButton.disabled = true;
+            rejectButton.disabled = true;
+            setTimeout(connectWS, reconnectDelay);
+            reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+        };
+
+        ws.onerror = () => {
+            ws.close();
+        };
+    }
+
+    if (!room) {
+        statusEl.innerHTML = 'Invalid link. Please rescan the QR code.';
+    } else {
+        connectWS();
+    }
 </script>
   
 </html>
