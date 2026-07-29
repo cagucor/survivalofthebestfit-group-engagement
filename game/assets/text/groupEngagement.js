@@ -57,33 +57,74 @@ document.addEventListener('DOMContentLoaded', function() {
     let beats = 0;
     let receiverID = "";
     let timefortask = 0;
-    // Create a Peer instance
-    const peer = new Peer();
-    peer.on('open', (id) => {
-        console.log('My peer ID is:', id);
-        receiverID = id;
-        var qr = new QRious({
-            element: document.getElementById('voters_qr'),
-            size: 700,
-            padding: 35,
-            value: 'https://cdhaoui.github.io/survivalofthebestfit-group-engagement/game/assets/vote.html#' + receiverID
-        });
-        peer.on('connection', (conn) => {
-            voters++;
-            let newVoter = document.createElement("div");
-            newVoter.id = conn.peer;
-            newVoter.style.backgroundColor = "rgb(255, 219, 140)";
-            newVoter.innerHTML = conn.peer.split("-")[0];
-            newVoter.style.fontSize = "10pt";
-            newVoter.style.padding = "2px";
-            newVoter.style.textAlign = "center";
-            newVoter.style.marginLeft = "3px";
-            newVoter.style.marginTop = "3px";
-            newVoter.style.display = "inline-flex";
-            newDiv.appendChild(newVoter);
-            conn.on('data', (data) => {
-                console.log('received data: ' + data);
-                if (data === 'yes') {
+    let voterEls = {};
+
+    const WS_URL = 'ws://localhost:8080';
+    let ws;
+    let reconnectDelay = 1000;
+
+    function connectWS() {
+        ws = new WebSocket(WS_URL);
+
+        ws.onopen = () => {
+            reconnectDelay = 1000;
+            ws.send(JSON.stringify({ type: 'create' }));
+        };
+
+        ws.onmessage = (event) => {
+            let msg;
+            try {
+                msg = JSON.parse(event.data);
+            } catch (e) {
+                return;
+            }
+
+            if (msg.type === 'created') {
+                console.log('Room code is:', msg.room);
+                receiverID = msg.room;
+                voters = 0;
+                yesvotes = 0;
+                novotes = 0;
+                voterEls = {};
+                newDiv.innerHTML = "Voters<br/>";
+                var qr = new QRious({
+                    element: document.getElementById('voters_qr'),
+                    size: 700,
+                    padding: 35,
+                    value: 'https://cdhaoui.github.io/survivalofthebestfit-group-engagement/game/assets/vote.html#' + receiverID
+                });
+            }
+
+            if (msg.type === 'voter-joined') {
+                voters++;
+                let newVoter = document.createElement("div");
+                newVoter.id = 'voter-' + msg.voterId;
+                newVoter.style.backgroundColor = "rgb(255, 219, 140)";
+                newVoter.innerHTML = msg.voterId;
+                newVoter.style.fontSize = "10pt";
+                newVoter.style.padding = "2px";
+                newVoter.style.textAlign = "center";
+                newVoter.style.marginLeft = "3px";
+                newVoter.style.marginTop = "3px";
+                newVoter.style.display = "inline-flex";
+                newDiv.appendChild(newVoter);
+                voterEls[msg.voterId] = newVoter;
+            }
+
+            if (msg.type === 'voter-left') {
+                let newVoter = voterEls[msg.voterId];
+                if (newVoter) {
+                    newDiv.removeChild(newVoter);
+                    delete voterEls[msg.voterId];
+                    voters--;
+                }
+            }
+
+            if (msg.type === 'vote') {
+                let newVoter = voterEls[msg.voterId];
+                if (!newVoter) return;
+                console.log('received data: ' + msg.value);
+                if (msg.value === 'yes') {
                     if(newVoter.style.backgroundColor == "rgb(255, 219, 140)") {
                         yesvotes++;
                         newVoter.style.backgroundColor = "rgb(64, 228, 75)";
@@ -95,7 +136,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         console.log('Yes:', yesvotes);
                     }
                 }
-                if (data === 'no') {
+                if (msg.value === 'no') {
                     if(newVoter.style.backgroundColor == "rgb(255, 219, 140)") {
                         novotes++;
                         newVoter.style.backgroundColor = "rgb(255, 121, 121)";
@@ -114,20 +155,20 @@ document.addEventListener('DOMContentLoaded', function() {
                     else
                         document.getElementsByClassName("js-no")[0].click();
                 }
-            });
-            conn.on('close', () => {
-                console.log('Connection to voter ID:', conn.peer, 'closed');
-                newDiv.removeChild(newVoter);
-                voters--;
-            });
-            conn.on('disconnect', () => {
-                console.log('disconnect');
-            });
-            conn.on('iceConnectionStateChange', () => {
-                console.log(conn.iceConnectionState);
-            });
-        });
-    });
+            }
+        };
+
+        ws.onclose = () => {
+            console.log('Disconnected from server, retrying in', reconnectDelay, 'ms');
+            setTimeout(connectWS, reconnectDelay);
+            reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+        };
+
+        ws.onerror = () => {
+            ws.close();
+        };
+    }
+    connectWS();
     setInterval(function () {
         console.log("check")
         if(voting && document.getElementsByClassName("js-yes")[0].checkVisibility() == true){
