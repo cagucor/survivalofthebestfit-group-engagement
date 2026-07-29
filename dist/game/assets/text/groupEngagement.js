@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let timefortask = 0;
     let voterEls = {};
 
-    const WS_URL = 'ws://localhost:8080';
+    const WS_URL = 'wss://vote.carlosaguilera.xyz';
     let ws;
     let reconnectDelay = 1000;
 
